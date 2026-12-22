@@ -67,6 +67,10 @@ See [CONTRIBUTING.md](CONTRIBUTING.md), [Definition of Done](docs/ENGINEERING/DE
 - The primary journey is tested end to end.
 - Setup, schema, API, tests and deployment are documented.
 
-## Governance
+## Project Governance and Ownership
 
-This is a collaborative internship project. Proposed ownership and technical decisions remain subject to team and mentor agreement. The repository owner is not automatically the owner of every implementation task.
+This is a collaborative CreareMind internship project jointly owned and developed by the project team. The project, its source code, documentation and deliverables are part of the team's shared work.
+
+All team members contribute to the shared project. Implementation responsibilities, technical decisions and project direction are coordinated collectively, with guidance and oversight from the assigned mentor.
+
+The GitHub repository is hosted under an individual team member's account for collaboration and project management purposes only. Repository hosting does not make that individual the owner of the project or its deliverables, nor does it determine ownership of any implementation task.
