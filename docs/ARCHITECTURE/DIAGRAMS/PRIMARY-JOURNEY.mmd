@@ -1,0 +1,15 @@
+flowchart TD
+  A[Authenticate] --> B[Upload document]
+  B --> C{Validation passes?}
+  C -- No --> D[Show actionable validation error]
+  C -- Yes --> E[Store privately and create record]
+  E --> F[Queue processing]
+  F --> G[Parse pages and sections]
+  G --> H[Chunk and index]
+  H --> I{Processing successful?}
+  I -- No --> J[Show failure and safe retry]
+  I -- Yes --> K[Document ready]
+  K --> L[Ask / Extract / Summarize]
+  L --> M[Validate output and citations]
+  M --> N[Verify evidence]
+  N --> O[Export or delete]
