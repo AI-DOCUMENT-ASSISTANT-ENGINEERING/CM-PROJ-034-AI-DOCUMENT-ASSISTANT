@@ -1,0 +1,16 @@
+flowchart LR
+  U[Authenticated user] --> WEB[Web application]
+  WEB --> API[Application API]
+  API --> AUTH[Identity and authorization]
+  API --> DB[(Application database)]
+  API --> STORE[(Private file storage)]
+  API --> JOB[Processing worker]
+  JOB --> PARSE[Parser / optional OCR]
+  PARSE --> DB
+  JOB --> INDEX[Chunking and retrieval index]
+  API --> AI[AI orchestration]
+  AI --> MODEL[Approved model provider]
+  AI --> DB
+  API --> STORE
+  OBS[Redacted logs and metrics] --- API
+  OBS --- JOB
