@@ -15,6 +15,13 @@ Authenticate → upload → validate → private storage → parse pages/section
 - Authentication, ownership enforcement and cross-user isolation.
 - Responsive, accessible UI and recoverable error states.
 
+## Standard technology stack
+- **Frontend:** Next.js.
+- **Backend:** Node.js + Express.js.
+- **Database:** MongoDB.
+
+This is the agreed standard stack for the project. Specific versions, package manager, hosting, authentication provider, file storage, model provider, parser/OCR tooling and background-job approach remain subject to explicit technical decisions and documentation.
+
 ## Stretch
 Document comparison, confidence flags and batch extraction. Mandatory acceptance work takes priority.
 
@@ -24,5 +31,5 @@ Evidence before confidence; no fabrication; privacy by default; visible processi
 ## Acceptance outcomes
 Citations resolve to correct source pages/passages; missing fields are unknown; cross-user access is denied; invalid input/network/processing failures are recoverable; primary journey passes end-to-end tests; deployed app, source, setup, schema/API docs, test results and walkthrough are delivered.
 
-## Pending decisions
-Stack, hosting, database, authentication, model provider, file limits, supported formats and retention policy require team/mentor agreement. Record decisions in ADRs.
+## Remaining decisions
+Record decisions for framework/runtime versions, package manager, API conventions, MongoDB hosting/indexing, authentication, private file storage, queue/worker, parser/OCR and supported formats, retrieval/index strategy, AI provider/model, hosting, CI/CD, observability, file limits and retention policy in Architecture Decision Records.
