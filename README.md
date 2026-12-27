@@ -58,11 +58,15 @@ Each person is responsible for implementing and checking their assigned work. We
 
 1. [Project Charter](docs/PRODUCT/PROJECT-CHARTER.md)
 2. [Architecture Overview](docs/ARCHITECTURE/ARCHITECTURE-OVERVIEW.md)
-3. [Implementation Blueprint](docs/ARCHITECTURE/IMPLEMENTATION-BLUEPRINT.md)
-4. [Technology Stack](docs/ENGINEERING/TECH-STACK.md)
-5. [API Contract](docs/API/API-CONTRACT.md)
-6. [Logical Data Model](docs/DATA/DATA-MODEL.md)
-7. [Team Responsibilities](docs/TEAM/ROLES-AND-RESPONSIBILITIES.md)
+3. [System Design and Runtime Flows](docs/ARCHITECTURE/SYSTEM-DESIGN.md)
+4. [Implementation Blueprint](docs/ARCHITECTURE/IMPLEMENTATION-BLUEPRINT.md)
+5. [Technology Stack](docs/ENGINEERING/TECH-STACK.md)
+6. [API Contract](docs/API/API-CONTRACT.md)
+7. [Logical Data Model](docs/DATA/DATA-MODEL.md)
+8. [Security Baseline](docs/SECURITY/SECURITY-BASELINE.md)
+9. [Integration and Quality Test Plan](docs/TESTING/INTEGRATION-TEST-PLAN.md)
+10. [Deployment Readiness](docs/OPERATIONS/DEPLOYMENT-READINESS.md)
+11. [Team Responsibilities](docs/TEAM/ROLES-AND-RESPONSIBILITIES.md)
 
 ## Working on the repository
 
