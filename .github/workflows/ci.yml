@@ -59,7 +59,6 @@ jobs:
             path: apps/web
           - app: API
             path: apps/api
-    if: ${{ hashFiles(format('{0}/package.json', matrix.path)) != '' }}
     defaults:
       run:
         working-directory: ${{ matrix.path }}
@@ -67,14 +66,30 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
+      - name: Detect application manifest and lockfile
+        id: detect
+        shell: bash
+        run: |
+          if [ -f package.json ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "No package.json in $PWD; application checks will be enabled when this app is submitted."
+          fi
+          if [ -f package-lock.json ]; then
+            echo "lockfile=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "lockfile=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Set up Node.js
+        if: steps.detect.outputs.present == 'true'
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: ${{ matrix.path }}/package-lock.json
 
       - name: Install dependencies
+        if: steps.detect.outputs.present == 'true'
         run: |
           if [ -f package-lock.json ]; then
             npm ci
@@ -84,6 +99,7 @@ jobs:
           fi
 
       - name: Run lint, type, test and build scripts when defined
+        if: steps.detect.outputs.present == 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -97,5 +113,5 @@ jobs:
           done
 
       - name: Audit dependencies
-        if: hashFiles(format('{0}/package-lock.json', matrix.path)) != ''
+        if: steps.detect.outputs.lockfile == 'true'
         run: npm audit --audit-level=high
