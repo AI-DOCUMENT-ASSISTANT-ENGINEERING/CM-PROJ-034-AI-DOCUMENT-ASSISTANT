@@ -2,20 +2,21 @@ const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
 
+const documentRoutes = require("./routes/documentRoutes");
+
 const app = express();
 
-// Security headers
 app.use(helmet());
 
-// Frontend communication
 app.use(cors({
-    origin: process.env.CLIENT_URL || "http://localhost:3000"
+    origin: process.env.APP_BASE_URL ||
+        "http://localhost:3000"
 }));
 
-// Parse incoming JSON
-app.use(express.json({ limit: "1mb" }));
+app.use(express.json({
+    limit: "1mb"
+}));
 
-// Welcome API
 app.get("/", (req, res) => {
     res.json({
         success: true,
@@ -23,7 +24,6 @@ app.get("/", (req, res) => {
     });
 });
 
-// Health check API
 app.get("/health", (req, res) => {
     res.status(200).json({
         success: true,
@@ -31,5 +31,8 @@ app.get("/health", (req, res) => {
         message: "Backend is running successfully"
     });
 });
+
+// Document management APIs
+app.use("/api/v1/documents", documentRoutes);
 
 module.exports = app;

@@ -1,35 +1,82 @@
 const mongoose = require("mongoose");
 
-const pageSchema = new mongoose.Schema({
-    pageNumber: {
-        type: Number,
-        required: true
-    },
-    text: {
-        type: String,
-        default: ""
-    }
-}, { _id: false });
-
 const documentSchema = new mongoose.Schema({
-    fileName: {
+
+    ownerId: {
+        type: String,
+        required: true,
+        trim: true
+    },
+
+    originalFilename: {
+        type: String,
+        required: true,
+        trim: true
+    },
+
+    mediaType: {
+        type: String,
+        required: true,
+        default: "application/pdf"
+    },
+
+    byteSize: {
+        type: Number,
+        required: true,
+        min: 1
+    },
+
+    checksum: {
         type: String,
         required: true
     },
-    fileSize: {
-        type: Number,
-        required: true
+
+    storageKey: {
+        type: String,
+        required: true,
+        select: false
     },
-    totalPages: {
+
+    pageCount: {
         type: Number,
-        required: true
+        default: 0,
+        min: 0
     },
-    pages: [pageSchema],
+
+    requiresOCR: {
+        type: Boolean,
+        default: false
+    },
+
     status: {
         type: String,
-        enum: ["processing", "completed", "failed"],
-        default: "processing"
+        enum: [
+            "queued",
+            "processing",
+            "ready",
+            "failed"
+        ],
+        default: "queued"
+    },
+
+    failureCode: {
+        type: String,
+        default: null
+    },
+
+    deletedAt: {
+        type: Date,
+        default: null
     }
+
 }, { timestamps: true });
 
-module.exports = mongoose.model("Document", documentSchema);
+documentSchema.index({
+    ownerId: 1,
+    createdAt: -1
+});
+
+module.exports = mongoose.model(
+    "Document",
+    documentSchema
+);

@@ -12,7 +12,7 @@ const startServer = async () => {
         console.log("--------------------------------");
         console.log("AI Document Assistant Backend");
         console.log(`Server running on http://127.0.0.1:${PORT}`);
-        console.log(`Environment: ${process.env.NODE_ENV}`);
+        console.log(`Environment: ${process.env.APP_ENV || "development"}`);
         console.log("--------------------------------");
     });
 };

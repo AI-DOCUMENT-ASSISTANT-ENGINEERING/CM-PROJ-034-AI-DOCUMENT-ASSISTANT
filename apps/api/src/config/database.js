@@ -2,9 +2,16 @@ const mongoose = require("mongoose");
 
 const connectDB = async () => {
     try {
-        await mongoose.connect(process.env.MONGO_URI, {
-    dbName: "ai_document_assistant"
-});
+        const databaseUrl = process.env.DATABASE_URL;
+
+        if (!databaseUrl) {
+            throw new Error("DATABASE_URL is not configured");
+        }
+
+        await mongoose.connect(databaseUrl, {
+            dbName: "ai_document_assistant",
+            serverSelectionTimeoutMS: 10000
+        });
 
         console.log("MongoDB connected successfully");
         console.log("Database:", mongoose.connection.name);
@@ -12,6 +19,7 @@ const connectDB = async () => {
     } catch (error) {
         console.error("MongoDB connection failed");
         console.error("Error type:", error.name);
+        console.error("Error message:", error.message);
         process.exit(1);
     }
 };
