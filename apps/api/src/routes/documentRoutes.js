@@ -12,6 +12,9 @@ const {
 const {
     askQuestion
 } = require("../controllers/aiController");
+const {
+    summarizeDocument
+} = require("../controllers/summaryController");
 
 // Initialize Express router
 const router = express.Router();
@@ -94,6 +97,12 @@ router.post(
     "/:id/questions",
     developmentAuth,
     askQuestion
+);
+// AI document summarization
+router.post(
+    "/:id/summaries",
+    developmentAuth,
+    summarizeDocument
 );
 // Handle upload errors
 router.use((error, req, res, next) => {
