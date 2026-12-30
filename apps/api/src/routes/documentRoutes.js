@@ -9,6 +9,9 @@ const {
     getDocumentPages,
     deleteDocument
 } = require("../controllers/documentController");
+const {
+    askQuestion
+} = require("../controllers/aiController");
 
 // Initialize Express router
 const router = express.Router();
@@ -86,7 +89,12 @@ router.delete(
     developmentAuth,
     deleteDocument
 );
-
+// AI document question answering
+router.post(
+    "/:id/questions",
+    developmentAuth,
+    askQuestion
+);
 // Handle upload errors
 router.use((error, req, res, next) => {
 
