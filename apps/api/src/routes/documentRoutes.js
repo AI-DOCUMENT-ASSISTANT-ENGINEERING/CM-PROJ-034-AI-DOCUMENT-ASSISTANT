@@ -18,6 +18,12 @@ const {
 const {
     extractFields
 } = require("../controllers/extractionController");
+const {
+    searchDocumentText
+} = require("../controllers/searchController");
+const {
+    getSections
+} = require("../controllers/sectionController");
 
 // Initialize Express router
 const router = express.Router();
@@ -112,6 +118,18 @@ router.post(
     "/:id/extractions",
     developmentAuth,
     extractFields
+);
+// Document keyword search
+router.get(
+    "/:id/search",
+    developmentAuth,
+    searchDocumentText
+);
+// Document section navigation
+router.get(
+    "/:id/sections",
+    developmentAuth,
+    getSections
 );
 // Handle upload errors
 router.use((error, req, res, next) => {
