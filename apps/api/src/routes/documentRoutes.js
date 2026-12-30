@@ -15,6 +15,9 @@ const {
 const {
     summarizeDocument
 } = require("../controllers/summaryController");
+const {
+    extractFields
+} = require("../controllers/extractionController");
 
 // Initialize Express router
 const router = express.Router();
@@ -103,6 +106,12 @@ router.post(
     "/:id/summaries",
     developmentAuth,
     summarizeDocument
+);
+// AI structured information extraction
+router.post(
+    "/:id/extractions",
+    developmentAuth,
+    extractFields
 );
 // Handle upload errors
 router.use((error, req, res, next) => {
