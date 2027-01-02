@@ -22,6 +22,8 @@ import { DocumentUpload, type UploadQueueItem } from "./DocumentUpload";
 import { DocumentViewer } from "./DocumentViewer";
 import { ExportDialog } from "./ExportDialog";
 import { ExtractedFields } from "./ExtractedFields";
+import { ProfileAvatar } from "./ProfileAvatar";
+import { ProfileDialog } from "./ProfileDialog";
 import { RightActivityRail } from "./RightActivityRail";
 import { SummaryPanel } from "./SummaryPanel";
 import { DockIconButton, SplitHeadline } from "./reactbits/ReactBits";
@@ -45,9 +47,14 @@ import type {
   SupportedFileType,
   WorkspaceView,
 } from "../types/document";
+import {
+  DEFAULT_WORKSPACE_PROFILE,
+  isWorkspaceProfile,
+  type WorkspaceProfile,
+} from "../types/profile";
 
 const STORAGE_KEY = "proofpage_documents_v1";
-const AVATAR_SRC = "/images/avatar-reviewer.jpg";
+const PROFILE_STORAGE_KEY = "proofpage_profile_v1";
 
 interface ToastMessage {
   id: string;
@@ -60,12 +67,29 @@ function loadInitialDocuments(): ProofDocument[] {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return SAMPLE_PREVIEW_DOCUMENTS;
     const parsed = JSON.parse(raw) as ProofDocument[];
-    if (Array.isArray(parsed) && parsed.length > 0) {
+    if (Array.isArray(parsed)) {
       return parsed;
     }
     return SAMPLE_PREVIEW_DOCUMENTS;
   } catch {
     return SAMPLE_PREVIEW_DOCUMENTS;
+  }
+}
+
+function loadInitialProfile(): WorkspaceProfile {
+  try {
+    const raw = localStorage.getItem(PROFILE_STORAGE_KEY);
+    if (!raw) return DEFAULT_WORKSPACE_PROFILE;
+    const parsed: unknown = JSON.parse(raw);
+    if (!isWorkspaceProfile(parsed)) return DEFAULT_WORKSPACE_PROFILE;
+
+    return {
+      displayName: parsed.displayName.trim().slice(0, 60) || DEFAULT_WORKSPACE_PROFILE.displayName,
+      role: parsed.role.trim().slice(0, 80) || DEFAULT_WORKSPACE_PROFILE.role,
+      avatarDataUrl: parsed.avatarDataUrl,
+    };
+  } catch {
+    return DEFAULT_WORKSPACE_PROFILE;
   }
 }
 
@@ -89,6 +113,7 @@ function ProofPageMark() {
 
 export function ProofPageApp() {
   const [documents, setDocuments] = useState<ProofDocument[]>(SAMPLE_PREVIEW_DOCUMENTS);
+  const [profile, setProfile] = useState<WorkspaceProfile>(DEFAULT_WORKSPACE_PROFILE);
   const [hasHydrated, setHasHydrated] = useState(false);
   const [view, setView] = useState<WorkspaceView>("library");
   const [selectedDocId, setSelectedDocId] = useState<string>(
@@ -115,6 +140,7 @@ export function ProofPageApp() {
   // Dialogs & feedback
   const [exportTarget, setExportTarget] = useState<ProofDocument | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ProofDocument | null>(null);
+  const [profileOpen, setProfileOpen] = useState(false);
   const [toast, setToast] = useState<ToastMessage | null>(null);
 
   const toastTimerRef = useRef<number | null>(null);
@@ -129,9 +155,18 @@ export function ProofPageApp() {
 
   useEffect(() => {
     const loaded = loadInitialDocuments();
+    // Restore localStorage after hydration to keep server and browser markup consistent.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setDocuments(loaded);
     setSelectedDocId(loaded[0]?.id ?? "");
     setHasHydrated(true);
+  }, []);
+
+  useEffect(() => {
+    const loadedProfile = loadInitialProfile();
+    // Load the browser-only profile after hydration to preserve server-rendered markup.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setProfile(loadedProfile);
   }, []);
 
   useEffect(() => {
@@ -169,6 +204,18 @@ export function ProofPageApp() {
 
   const updateDocument = (docId: string, updater: (doc: ProofDocument) => ProofDocument) => {
     setDocuments((prev) => prev.map((doc) => (doc.id === docId ? updater(doc) : doc)));
+  };
+
+  const handleSaveProfile = (nextProfile: WorkspaceProfile): boolean => {
+    try {
+      localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(nextProfile));
+      setProfile(nextProfile);
+      showToast("success", "Profile updated in this browser.");
+      return true;
+    } catch {
+      showToast("error", "Could not save your profile. Try a smaller photo or free browser storage.");
+      return false;
+    }
   };
 
   const runAiAnalysis = async (doc: ProofDocument) => {
@@ -288,8 +335,10 @@ export function ProofPageApp() {
         setSelectedDocId(id);
         setCurrentPage(1);
 
-        // Trigger real server-side Gemini analysis right after parsing finishes.
-        void runAiAnalysis(completedDoc);
+        showToast(
+          "success",
+          `"${file.name}" was parsed locally. AI analysis requires a connected backend.`
+        );
       } catch (err) {
         const message = err instanceof Error ? err.message : "Could not parse document.";
         setUploadQueue((prev) =>
@@ -450,6 +499,9 @@ export function ProofPageApp() {
   return (
     <MotionConfig reducedMotion="user">
       <div className="min-h-screen bg-[#fcf9f7] text-[#171615]">
+        <a href="#main-content" className="skip-link">
+          Skip to main content
+        </a>
         <div className="mx-auto flex min-h-screen max-w-[1520px] gap-4 p-3 pb-24 sm:p-5 lg:gap-5 lg:p-6 lg:pb-6">
           {/* Left Vertical Icon Rail matching attached template */}
           <aside
@@ -519,19 +571,23 @@ export function ProofPageApp() {
                 <Download className="h-[18px] w-[18px]" />
               </DockIconButton>
 
-              <div className="h-10 w-10 overflow-hidden rounded-full bg-[#e4ddd7] ring-2 ring-white">
-                <img
-                  src={AVATAR_SRC}
-                  alt="Elena Brooks"
-                  referrerPolicy="no-referrer"
-                  className="h-full w-full object-cover"
-                />
-              </div>
+              <motion.button
+                type="button"
+                onClick={() => setProfileOpen(true)}
+                aria-label={`Edit profile for ${profile.displayName}`}
+                title="Edit profile"
+                whileHover={{ scale: 1.06 }}
+                whileTap={{ scale: 0.94 }}
+                transition={{ duration: 0.16 }}
+                className="rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#171615]"
+              >
+                <ProfileAvatar profile={profile} size="small" />
+              </motion.button>
             </div>
           </aside>
 
           {/* Main Workspace Content */}
-          <main className="flex-1 min-w-0">
+          <main id="main-content" tabIndex={-1} className="flex-1 min-w-0">
             {view === "library" && (
               <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1fr_336px] items-start">
                 <div className="space-y-6 px-1 sm:px-2 lg:pt-2">
@@ -603,6 +659,8 @@ export function ProofPageApp() {
                 {/* Right Contextual Activity Rail */}
                 <div className="xl:sticky xl:top-6">
                   <RightActivityRail
+                    profile={profile}
+                    onOpenProfile={() => setProfileOpen(true)}
                     documents={documents}
                     onOpenDocument={(id) => handleOpenDocument(id, "chat", 1)}
                     onTriggerUpload={triggerUploadFocus}
@@ -655,7 +713,9 @@ export function ProofPageApp() {
                               key={tab.id}
                               type="button"
                               role="tab"
+                              id={`inspector-tab-${tab.id}`}
                               aria-selected={active}
+                              aria-controls="inspector-panel"
                               onClick={() => setInspectorTab(tab.id)}
                               className={`rounded-full px-3 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
                                 active
@@ -669,7 +729,12 @@ export function ProofPageApp() {
                         })}
                       </div>
 
-                      <div className="flex-1 min-h-0 overflow-hidden flex flex-col">
+                      <div
+                        id="inspector-panel"
+                        role="tabpanel"
+                        aria-labelledby={`inspector-tab-${inspectorTab}`}
+                        className="flex-1 min-h-0 overflow-hidden flex flex-col"
+                      >
                         {inspectorTab === "chat" && (
                           <AIChat
                             document={selectedDoc}
@@ -937,7 +1002,7 @@ export function ProofPageApp() {
         {/* Mobile bottom navigation bar (< 15% height cap) */}
         <nav
           aria-label="Mobile navigation"
-          className="fixed bottom-3 left-3 right-3 z-40 flex items-center justify-around rounded-full border border-[#e4ddd7] bg-[#f1ebe6]/95 px-2 py-2 shadow-lg backdrop-blur-md lg:hidden"
+          className="mobile-nav fixed left-3 right-3 z-40 flex items-center justify-around rounded-full border border-[#e4ddd7] bg-[#f1ebe6]/95 px-2 py-2 shadow-lg backdrop-blur-md lg:hidden"
         >
           {(
             [
@@ -954,6 +1019,9 @@ export function ProofPageApp() {
                 key={item.id}
                 type="button"
                 onClick={() => setView(item.id)}
+                aria-label={item.label}
+                aria-current={active ? "page" : undefined}
+                title={item.label}
                 className={`flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-medium transition-colors ${
                   active ? "bg-[#171615] text-white" : "text-[#5c5752]"
                 }`}
@@ -967,13 +1035,34 @@ export function ProofPageApp() {
             type="button"
             onClick={triggerUploadFocus}
             aria-label="Upload document"
+            title="Upload document"
             className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-[#171615]"
           >
             <UploadCloud className="h-4 w-4" />
           </button>
+          <motion.button
+            type="button"
+            onClick={() => setProfileOpen(true)}
+            aria-label={`Edit profile for ${profile.displayName}`}
+            title="Edit profile"
+            whileHover={{ scale: 1.06 }}
+            whileTap={{ scale: 0.94 }}
+            transition={{ duration: 0.16 }}
+            className="rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#171615]"
+          >
+            <ProfileAvatar profile={profile} size="small" className="h-9 w-9 ring-0" />
+          </motion.button>
         </nav>
 
         {/* Dialogs */}
+        {profileOpen && (
+          <ProfileDialog
+            profile={profile}
+            onClose={() => setProfileOpen(false)}
+            onSave={handleSaveProfile}
+          />
+        )}
+
         <ExportDialog
           document={exportTarget}
           onClose={() => setExportTarget(null)}

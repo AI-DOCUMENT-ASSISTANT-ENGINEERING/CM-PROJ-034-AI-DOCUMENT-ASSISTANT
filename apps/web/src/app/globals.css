@@ -29,6 +29,14 @@
     font-family: var(--font-sans);
     background-color: var(--color-canvas);
     color: var(--color-ink);
+    scroll-behavior: smooth;
+  }
+
+  body {
+    min-width: 320px;
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
   }
 
   h1, h2, h3, h4, .font-display {
@@ -38,6 +46,55 @@
   button, a, input, select, textarea {
     outline-color: var(--color-ink);
   }
+
+  :focus-visible {
+    outline: 2px solid #6c5e4d;
+    outline-offset: 3px;
+  }
+
+  ::selection {
+    background: #d1d2f9;
+    color: #171615;
+  }
+}
+
+.skip-link {
+  position: fixed;
+  left: 1rem;
+  top: 1rem;
+  z-index: 100;
+  transform: translateY(-180%);
+  border-radius: 9999px;
+  background: #171615;
+  color: #fff;
+  padding: 0.7rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  transition: transform 160ms ease;
+}
+
+.skip-link:focus {
+  transform: translateY(0);
+}
+
+.mobile-nav {
+  bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+.profile-dialog {
+  width: min(32rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  background: transparent;
+  color: inherit;
+}
+
+.profile-dialog::backdrop {
+  background: rgb(23 22 21 / 42%);
+  backdrop-filter: blur(4px);
 }
 
 .tabular-nums {

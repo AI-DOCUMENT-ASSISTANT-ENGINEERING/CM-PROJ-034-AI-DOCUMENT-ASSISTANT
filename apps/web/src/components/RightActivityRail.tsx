@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { motion } from "framer-motion";
 import {
   CheckCircle2,
   ChevronRight,
@@ -11,17 +12,21 @@ import {
 import { CATEGORY_STYLES, MONTHLY_ACTIVITY_DATA } from "../data/sampleDocuments";
 import type { ProofDocument } from "../types/document";
 import { CategoryIcon } from "./DocumentCard";
+import { ProfileAvatar } from "./ProfileAvatar";
+import type { WorkspaceProfile } from "../types/profile";
 
 interface RightActivityRailProps {
+  profile: WorkspaceProfile;
+  onOpenProfile: () => void;
   documents: ProofDocument[];
   onOpenDocument: (docId: string) => void;
   onTriggerUpload: () => void;
   onOpenExport: (doc: ProofDocument) => void;
 }
 
-const AVATAR_SRC = "/images/avatar-reviewer.jpg";
-
 export function RightActivityRail({
+  profile,
+  onOpenProfile,
   documents,
   onOpenDocument,
   onTriggerUpload,
@@ -70,20 +75,24 @@ export function RightActivityRail({
       </div>
 
       {/* Reviewer Workspace profile header */}
-      <div className="flex flex-col items-center text-center">
-        <div className="h-16 w-16 overflow-hidden rounded-full bg-[#e4ddd7] ring-4 ring-white/70">
-          <img
-            src={AVATAR_SRC}
-            alt="Elena Brooks, Document Reviewer"
-            referrerPolicy="no-referrer"
-            className="h-full w-full object-cover"
-          />
-        </div>
-        <h2 className="mt-3 font-display text-lg font-semibold tracking-[-0.015em] text-[#171615]">
-          Elena Brooks
-        </h2>
-        <p className="text-xs text-[#6d6761]">ProofPage Reviewer Workspace</p>
-      </div>
+      <motion.button
+        type="button"
+        onClick={onOpenProfile}
+        aria-label={`Edit profile for ${profile.displayName}`}
+        whileHover={{ scale: 1.015 }}
+        whileTap={{ scale: 0.99 }}
+        transition={{ duration: 0.16 }}
+        className="flex w-full flex-col items-center rounded-2xl px-2 py-1 text-center transition-colors hover:bg-white/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#171615]"
+      >
+        <ProfileAvatar profile={profile} size="large" className="ring-white/70" />
+        <span className="mt-3 font-display text-lg font-semibold tracking-[-0.015em] text-[#171615]">
+          {profile.displayName}
+        </span>
+        <span className="text-xs text-[#6d6761]">{profile.role}</span>
+        <span className="mt-2 text-[10px] font-semibold uppercase tracking-wide text-[#857f79]">
+          Edit profile
+        </span>
+      </motion.button>
 
       {/* Summary bar mirroring template's "274 Friends" row */}
       <button

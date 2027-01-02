@@ -101,7 +101,7 @@ export function DocumentList({
           >
             All Documents
           </h2>
-          <span className="text-xs font-medium text-[#857f79] tabular-nums">
+          <span aria-live="polite" aria-atomic="true" className="text-xs font-medium text-[#857f79] tabular-nums">
             {documents.length === totalCount
               ? `${totalCount}`
               : `${documents.length} of ${totalCount}`}
@@ -296,7 +296,7 @@ export function DocumentList({
           </h3>
           <p className="mx-auto mt-1.5 max-w-md text-sm text-[#5c5752]">
             {totalCount === 0
-              ? "Upload PDF, TXT, Markdown, CSV, or JSON files to read, ask cited questions, and extract key fields."
+              ? "Upload a PDF, TXT, Markdown, CSV, or JSON file to parse and inspect it in this browser."
               : "Try widening your search query or resetting the file type and processing status filters."}
           </p>
           <div className="mt-5 flex items-center justify-center gap-3">
@@ -424,12 +424,11 @@ export function DocumentList({
         </div>
       )}
 
-      {/* Subtle sample preview notice */}
-      {documents.some((d) => d.isSamplePreview) && (
-        <p className="flex items-center gap-2 text-xs text-[#857f79]">
+      {documents.length > 0 && (
+        <p role="note" className="flex items-start gap-2 rounded-2xl border border-[#e4ddd7] bg-white/70 px-3.5 py-3 text-xs leading-relaxed text-[#5c5752]">
           <Sparkles className="h-3.5 w-3.5 shrink-0" />
           <span>
-            Preloaded records are labeled as Sample preview. Upload any PDF, TXT, MD, CSV, or JSON file for live parsing and AI analysis.
+            Demo workspace: uploaded files are parsed in this browser and saved in unencrypted browser storage. AI analysis and protected server storage require a connected backend. Avoid confidential files; preloaded records are sample previews.
           </span>
         </p>
       )}

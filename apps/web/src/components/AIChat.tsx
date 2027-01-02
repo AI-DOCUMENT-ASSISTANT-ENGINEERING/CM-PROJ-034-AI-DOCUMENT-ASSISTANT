@@ -46,7 +46,7 @@ export function AIChat({
             Ask this document
           </h3>
           <p className="text-xs text-[#857f79]">
-            Every response cites verbatim pages you can verify.
+            Connected AI responses include page citations you can verify.
           </p>
         </div>
         {document.chatMessages.length > 0 && (

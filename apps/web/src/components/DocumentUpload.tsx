@@ -132,10 +132,10 @@ export function DocumentUpload({
             </div>
             <div>
               <h3 className="font-display text-base font-semibold text-[#171615]">
-                {isDragging ? "Drop documents to upload" : "Upload documents for verification"}
+                {isDragging ? "Drop documents to upload" : "Upload documents to inspect"}
               </h3>
               <p className="mt-1 text-sm text-[#5c5752]">
-                Drag and drop one or multiple files here, or browse from your device.
+                Add files to parse and inspect them in this browser.
               </p>
               <p className="mt-1.5 text-xs text-[#857f79] tabular-nums">
                 PDF, TXT, MD, CSV, JSON · Max 15 MB per file
@@ -192,6 +192,9 @@ export function DocumentUpload({
             initial={{ opacity: 0, y: -6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
+            role="region"
+            aria-label="Upload progress"
+            aria-live="polite"
             className="space-y-2"
           >
             {queue.map((item) => {
@@ -199,6 +202,7 @@ export function DocumentUpload({
               return (
                 <div
                   key={item.id}
+                  aria-busy={item.status === "Uploading" || item.status === "Processing"}
                   className="rounded-2xl border border-[#e4ddd7] bg-white px-4 py-3"
                 >
                   <div className="flex items-center justify-between gap-3">
@@ -230,7 +234,15 @@ export function DocumentUpload({
                       </button>
                     )}
                   </div>
-                  <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-[#f1ebe6]">
+                  <div
+                    className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-[#f1ebe6]"
+                    role="progressbar"
+                    aria-label={`${item.name} upload progress`}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={item.status === "Failed" ? 100 : Math.round(item.progress)}
+                    aria-valuetext={`${meta.label}${item.status === "Failed" ? "" : `, ${Math.round(item.progress)} percent`}`}
+                  >
                     <div
                       className={`h-full rounded-full transition-all duration-200 ${
                         item.status === "Failed"
@@ -243,7 +255,7 @@ export function DocumentUpload({
                     />
                   </div>
                   {item.error && (
-                    <p className="mt-2 text-xs text-[#8a1c31]">{item.error}</p>
+                    <p role="alert" className="mt-2 text-xs text-[#8a1c31]">{item.error}</p>
                   )}
                 </div>
               );

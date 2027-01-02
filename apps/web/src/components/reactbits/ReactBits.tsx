@@ -113,6 +113,7 @@ export function DockIconButton({
       type="button"
       onClick={onClick}
       aria-label={label}
+      aria-current={active ? "page" : undefined}
       title={label}
       whileHover={{ scale: 1.07 }}
       whileTap={{ scale: 0.94 }}

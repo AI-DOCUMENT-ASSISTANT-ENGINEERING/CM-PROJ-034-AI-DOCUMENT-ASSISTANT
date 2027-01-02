@@ -12,6 +12,48 @@ function apiUrl(path: string): string {
   return `${API_BASE_URL}${path}`;
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === "string");
+}
+
+function isDocumentCategory(value: unknown): value is DocumentCategory {
+  return value === "Legal" || value === "Financial" || value === "Operations" || value === "Research";
+}
+
+async function readJsonResponse(response: Response, operation: string): Promise<Record<string, unknown>> {
+  const body = await response.text();
+  let payload: unknown;
+
+  try {
+    payload = JSON.parse(body);
+  } catch {
+    if (!response.ok) {
+      throw new Error(`${operation} failed (HTTP ${response.status}).`);
+    }
+    throw new Error("The AI service returned an invalid response.");
+  }
+
+  if (!response.ok) {
+    const error = isRecord(payload) ? payload.error : undefined;
+    const message = typeof error === "string"
+      ? error
+      : isRecord(error) && typeof error.message === "string"
+        ? error.message
+        : undefined;
+    throw new Error(message || `${operation} failed (HTTP ${response.status}).`);
+  }
+
+  if (!isRecord(payload)) {
+    throw new Error("The AI service returned an invalid response.");
+  }
+
+  return payload;
+}
+
 interface AnalyzeResponse {
   category: DocumentCategory;
   summary: DocumentSummary;
@@ -23,6 +65,40 @@ interface AnalyzeResponse {
     evidenceQuote?: string;
   }>;
   suggestedQuestions: string[];
+}
+
+function isAnalyzeResponse(value: Record<string, unknown>): value is Record<string, unknown> & AnalyzeResponse {
+  const summary = value.summary;
+  if (
+    !isRecord(summary) ||
+    typeof summary.overview !== "string" ||
+    !isStringArray(summary.keyPoints) ||
+    !isStringArray(summary.importantInfo) ||
+    !Array.isArray(summary.sections) ||
+    !summary.sections.every(
+      (section) =>
+        isRecord(section) &&
+        typeof section.title === "string" &&
+        typeof section.pageRange === "string" &&
+        typeof section.pageNumber === "number" &&
+        typeof section.summary === "string"
+    ) ||
+    !Array.isArray(value.extractedFields) ||
+    !value.extractedFields.every(
+      (field) =>
+        isRecord(field) &&
+        typeof field.fieldName === "string" &&
+        typeof field.value === "string" &&
+        typeof field.pageNumber === "number" &&
+        (field.confidence === undefined || typeof field.confidence === "number") &&
+        (field.evidenceQuote === undefined || typeof field.evidenceQuote === "string")
+    ) ||
+    !isStringArray(value.suggestedQuestions)
+  ) {
+    return false;
+  }
+
+  return isDocumentCategory(value.category);
 }
 
 interface ChatResponse {
@@ -48,25 +124,25 @@ export async function analyzeDocumentWithAI(doc: Pick<ProofDocument, "name" | "f
     }),
   });
 
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    throw new Error(payload?.error || "Failed to analyze document with AI.");
+  const payload = await readJsonResponse(response, "Document analysis");
+  if (!isAnalyzeResponse(payload)) {
+    throw new Error("The AI service returned an incomplete analysis.");
   }
 
-  const data = payload as AnalyzeResponse;
+  const data = payload;
   return {
-    category: data.category || "Research",
+    category: data.category,
     summary: data.summary,
-    extractedFields: (data.extractedFields || []).map((field, index) => ({
+    extractedFields: data.extractedFields.map((field, index) => ({
       id: `field-${Date.now()}-${index}`,
       fieldName: field.fieldName,
       value: field.value || "Unknown",
-      pageNumber: field.pageNumber || 0,
+      pageNumber: field.pageNumber,
       confidence: typeof field.confidence === "number" ? Math.max(0, Math.min(1, field.confidence)) : undefined,
       evidenceQuote: field.evidenceQuote,
       reviewed: false,
     })),
-    suggestedQuestions: Array.isArray(data.suggestedQuestions) ? data.suggestedQuestions : [],
+    suggestedQuestions: data.suggestedQuestions,
   };
 }
 
@@ -86,12 +162,53 @@ export async function askDocumentQuestion(params: {
     }),
   });
 
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    throw new Error(payload?.error || "Unable to get an answer for that question.");
+  const payload = await readJsonResponse(response, "Question");
+  if (
+    typeof payload.answer !== "string" ||
+    !Array.isArray(payload.citations)
+  ) {
+    throw new Error("The AI service returned an incomplete answer.");
   }
 
-  return payload as ChatResponse;
+  const citations: Citation[] = payload.citations.map((citation) => {
+    if (!isRecord(citation)) {
+      throw new Error("The AI service returned an invalid citation.");
+    }
+    const pageNumber = citation.pageNumber ?? citation.page_number;
+    if (
+      typeof pageNumber !== "number" ||
+      !Number.isInteger(pageNumber) ||
+      pageNumber < 1 ||
+      typeof citation.quote !== "string"
+    ) {
+      throw new Error("The AI service returned an invalid citation.");
+    }
+    return {
+      pageNumber,
+      sectionTitle: typeof citation.sectionTitle === "string"
+        ? citation.sectionTitle
+        : "Source passage",
+      quote: citation.quote,
+    };
+  });
+
+  const answerAvailable = typeof payload.answerAvailable === "boolean"
+    ? payload.answerAvailable
+    : typeof payload.insufficient_evidence === "boolean"
+      ? !payload.insufficient_evidence
+      : undefined;
+  if (answerAvailable === undefined) {
+    throw new Error("The AI service returned an incomplete answer.");
+  }
+
+  return {
+    answerAvailable,
+    answer: payload.answer,
+    citations,
+    suggestedFollowUps: isStringArray(payload.suggestedFollowUps)
+      ? payload.suggestedFollowUps
+      : [],
+  };
 }
 
 export type ExportFormat = "markdown" | "json" | "csv";

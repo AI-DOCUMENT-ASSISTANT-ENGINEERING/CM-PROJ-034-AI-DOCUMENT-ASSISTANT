@@ -73,7 +73,7 @@ export function SummaryPanel({
           No summary yet
         </h3>
         <p className="mx-auto mt-1 max-w-xs text-xs leading-relaxed text-[#5c5752]">
-          Run AI analysis to generate an executive overview, key points, obligations, and section summaries.
+          A connected document AI service is required to generate an evidence-grounded summary.
         </p>
         <button
           type="button"
