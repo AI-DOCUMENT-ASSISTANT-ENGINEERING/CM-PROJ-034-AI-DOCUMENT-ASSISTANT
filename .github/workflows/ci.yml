@@ -104,7 +104,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          node -e "const p=require('./package.json'); if (!p.scripts || !p.scripts.test) { console.error('Required test script is missing.'); process.exit(1); }"
           for script in lint typecheck test build; do
             if node -e "const p=require('./package.json'); process.exit(p.scripts && p.scripts['$script'] ? 0 : 1)"; then
               echo "Running: npm run $script"
@@ -113,6 +112,7 @@ jobs:
               echo "No '$script' script is defined yet; skipping."
             fi
           done
+          node -e "const p=require('./package.json'); if (!p.scripts || !p.scripts.test) { console.error('Required test script is missing.'); process.exit(1); }"
 
       - name: Audit dependencies
         if: steps.detect.outputs.lockfile == 'true'
