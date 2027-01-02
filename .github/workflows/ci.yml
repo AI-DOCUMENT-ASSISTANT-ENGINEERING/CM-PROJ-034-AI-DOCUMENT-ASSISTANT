@@ -2,9 +2,10 @@ name: CI
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, integration/joseph-system-integration]
   push:
-    branches: [main]
+    branches: [main, integration/joseph-system-integration]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -103,6 +104,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          node -e "const p=require('./package.json'); if (!p.scripts || !p.scripts.test) { console.error('Required test script is missing.'); process.exit(1); }"
           for script in lint typecheck test build; do
             if node -e "const p=require('./package.json'); process.exit(p.scripts && p.scripts['$script'] ? 0 : 1)"; then
               echo "Running: npm run $script"
