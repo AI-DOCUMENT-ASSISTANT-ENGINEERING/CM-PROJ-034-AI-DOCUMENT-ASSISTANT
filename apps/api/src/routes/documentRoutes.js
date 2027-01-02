@@ -4,6 +4,9 @@ const multer = require("multer");
 const {
     authenticateUser
 } = require("../middleware/authMiddleware");
+const {
+    getResultHistory
+} = require("../controllers/resultController");
 
 const {
     uploadDocument,
@@ -81,6 +84,8 @@ router.get("/:id/search", searchDocumentText);
 
 // Section navigation
 router.get("/:id/sections", getSections);
+// Retrieve AI result history
+router.get("/:id/results", getResultHistory);
 
 // Handle upload errors
 router.use((error, req, res, next) => {

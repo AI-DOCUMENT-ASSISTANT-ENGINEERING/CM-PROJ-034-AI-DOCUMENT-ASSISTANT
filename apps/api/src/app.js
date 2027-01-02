@@ -4,6 +4,7 @@ const helmet = require("helmet");
 
 const documentRoutes = require("./routes/documentRoutes");
 const authRoutes = require("./routes/authRoutes");
+const resultRoutes = require("./routes/resultRoutes");
 
 const app = express();
 
@@ -23,6 +24,7 @@ app.use(express.json({
 
 // Welcome endpoint
 app.get("/", (req, res) => {
+
     res.json({
         success: true,
         message: "AI Document Assistant Backend"
@@ -31,6 +33,7 @@ app.get("/", (req, res) => {
 
 // Health check
 app.get("/health", (req, res) => {
+
     res.status(200).json({
         success: true,
         status: "OK",
@@ -43,5 +46,8 @@ app.use("/api/v1/auth", authRoutes);
 
 // Document management APIs
 app.use("/api/v1/documents", documentRoutes);
+
+// AI result APIs
+app.use("/api/v1/results", resultRoutes);
 
 module.exports = app;

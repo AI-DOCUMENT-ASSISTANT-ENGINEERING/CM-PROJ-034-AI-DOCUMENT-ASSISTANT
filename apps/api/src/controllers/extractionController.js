@@ -4,6 +4,10 @@ const {
     extractInformation
 } = require("../services/extractionService");
 
+const {
+    saveAIResult
+} = require("../services/resultService");
+
 const extractFields = async (req, res) => {
 
     const requestId = req.requestId;
@@ -14,6 +18,7 @@ const extractFields = async (req, res) => {
         const ownerId = req.user.id;
         const fields = req.body?.fields;
 
+        // Validate document ID
         if (!mongoose.isObjectIdOrHexString(documentId)) {
             return res.status(404).json({
                 error: {
@@ -25,15 +30,29 @@ const extractFields = async (req, res) => {
             });
         }
 
+        // Extract requested information
         const result = await extractInformation(
             documentId,
             ownerId,
             fields
         );
 
+        // Save extracted information to MongoDB
+        const savedResult = await saveAIResult({
+            documentId,
+            ownerId,
+            resultType: "extraction",
+            requestedFields: result.fields.map(
+                item => item.field
+            ),
+            result
+        });
+
         return res.status(200).json({
             success: true,
-            ...result
+            ...result,
+            resultId: savedResult._id.toString(),
+            createdAt: savedResult.createdAt
         });
 
     } catch (error) {
@@ -152,6 +171,25 @@ const extractFields = async (req, res) => {
             });
         }
 
+        // Handle database connectivity errors
+        if (
+            error.name === "MongoServerSelectionError" ||
+            error.name === "MongooseServerSelectionError" ||
+            error.name === "MongoNetworkError" ||
+            error.name === "MongoNetworkTimeoutError"
+        ) {
+            return res.status(503).json({
+                error: {
+                    code: "DATABASE_UNAVAILABLE",
+                    message:
+                        "Database temporarily unavailable.",
+                    request_id: requestId,
+                    retryable: true
+                }
+            });
+        }
+
+        // Handle AI rate limits
         if (error.status === 429) {
             return res.status(429).json({
                 error: {
@@ -163,6 +201,7 @@ const extractFields = async (req, res) => {
             });
         }
 
+        // Handle AI provider errors
         if (
             error.status === 401 ||
             error.status === 403 ||
@@ -174,7 +213,7 @@ const extractFields = async (req, res) => {
             return res.status(503).json({
                 error: {
                     code: "AI_PROVIDER_UNAVAILABLE",
-                    message: "AI service is unavailable.",
+                    message: "AI service unavailable.",
                     request_id: requestId,
                     retryable: true
                 }

@@ -1,4 +1,7 @@
 const mongoose = require("mongoose");
+const {
+    saveAIResult
+} = require("../services/resultService");
 
 // Ask a question about an uploaded document
 const askQuestion = async (req, res) => {
@@ -58,10 +61,30 @@ const askQuestion = async (req, res) => {
 
         // Generate answer using RAG
         const result = await askDocument(
-            documentId,
-            ownerId,
-            question.trim()
-        );
+    documentId,
+    ownerId,
+    question.trim()
+);
+
+// Save AI answer to MongoDB
+const savedResult = await saveAIResult({
+    documentId,
+    ownerId,
+    resultType: "question",
+    question: question.trim(),
+    result
+});
+
+return res.status(200).json({
+    success: true,
+    resultId: savedResult._id.toString(),
+    documentId,
+    answer: result.answer,
+    insufficient_evidence:
+        result.insufficient_evidence,
+    citations: result.citations,
+    createdAt: savedResult.createdAt
+});
 
         return res.status(200).json({
             success: true,

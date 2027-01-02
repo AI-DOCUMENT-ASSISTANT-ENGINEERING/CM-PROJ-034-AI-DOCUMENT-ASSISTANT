@@ -17,6 +17,10 @@ const {
     indexDocument
 } = require("../services/indexingService");
 
+const {
+    deleteDocumentResults
+} = require("../services/resultService");
+
 
 // ==========================================
 // COMMON ERROR RESPONSE
@@ -29,6 +33,7 @@ const sendError = (
     code,
     message
 ) => {
+
     return res.status(status).json({
         error: {
             code,
@@ -38,6 +43,21 @@ const sendError = (
                 code === "DOCUMENT_NOT_READY"
         }
     });
+};
+
+
+// ==========================================
+// DATABASE ERROR HANDLING
+// ==========================================
+
+const isDatabaseUnavailable = (error) => {
+
+    return [
+        "MongoServerSelectionError",
+        "MongooseServerSelectionError",
+        "MongoNetworkError",
+        "MongoNetworkTimeoutError"
+    ].includes(error.name);
 };
 
 
@@ -165,7 +185,7 @@ const uploadDocument = async (req, res) => {
             requiresOCR: page.requiresOCR
         }));
 
-        // Store extracted pages in MongoDB
+        // Store extracted pages
         stage = "database";
 
         await Page.insertMany(pages);
@@ -176,16 +196,13 @@ const uploadDocument = async (req, res) => {
 
         await document.save();
 
-        // ==================================
-        // AUTOMATIC DOCUMENT CHUNKING
-        // ==================================
-
+        // Automatic chunking and embedding generation
         stage = "indexing";
 
         let totalChunks = 0;
 
         const hasSearchableText = result.pages.some(
-            (page) => page.text.trim().length > 0
+            page => page.text.trim().length > 0
         );
 
         if (hasSearchableText) {
@@ -195,59 +212,87 @@ const uploadDocument = async (req, res) => {
             );
 
             totalChunks = indexingResult.totalChunks;
-document.status = indexingResult.status;
+            document.status = indexingResult.status;
+
+        } else {
+
+            document.status = "failed";
+            document.failureCode = "NO_EXTRACTABLE_TEXT";
+
+            await document.save();
         }
+
         return res.status(201).json({
             success: true,
-            message: "Document uploaded and text extracted.",
+            message: hasSearchableText
+                ? "Document uploaded and indexed successfully."
+                : "Document uploaded but no readable text was found.",
+
             document: {
                 id: document._id,
                 fileName: document.originalFilename,
                 totalPages: document.pageCount,
                 totalChunks,
                 requiresOCR: document.requiresOCR,
-                status: document.status
+                status: document.status,
+                failureCode: document.failureCode || null
             }
         });
 
     } catch (error) {
 
-        const failureCode =
-            stage === "parsing"
+        const databaseUnavailable =
+            isDatabaseUnavailable(error);
+
+        const failureCode = databaseUnavailable
+            ? "DATABASE_UNAVAILABLE"
+            : stage === "parsing"
                 ? "PARSE_FAILED"
                 : stage === "storage"
                     ? "STORAGE_UNAVAILABLE"
                     : "INTERNAL_ERROR";
 
-        console.error(
-            "Document upload failed:",
-            req.requestId,
+        console.error("Document upload failed", {
+            requestId: req.requestId,
             stage,
-            failureCode
-        );
+            failureCode,
+            errorType: error.name
+        });
 
         // Clean up incomplete processing records
         try {
 
             if (document) {
 
-                await Document.findByIdAndUpdate(
-                    document._id,
-                    {
-                        status: "failed",
-                        failureCode
-                    }
-                );
+                const failedDocument =
+                    await Document.findOneAndUpdate(
+                        {
+                            _id: document._id,
+                            ownerId: req.user.id,
+                            deletedAt: null,
+                            status: "processing"
+                        },
+                        {
+                            $set: {
+                                status: "failed",
+                                failureCode
+                            }
+                        },
+                        {
+                            new: true
+                        }
+                    );
 
-                // Remove incomplete chunks
-                await Chunk.deleteMany({
-                    documentId: document._id
-                });
+                if (failedDocument) {
 
-                // Remove incomplete pages
-                await Page.deleteMany({
-                    documentId: document._id
-                });
+                    await Chunk.deleteMany({
+                        documentId: document._id
+                    });
+
+                    await Page.deleteMany({
+                        documentId: document._id
+                    });
+                }
 
             } else if (storedFile) {
 
@@ -258,18 +303,24 @@ document.status = indexingResult.status;
 
         } catch (cleanupError) {
 
-            console.error(
-                "Document cleanup failed:",
-                req.requestId
-            );
+            console.error("Document cleanup failed", {
+                requestId: req.requestId,
+                errorType: cleanupError.name
+            });
         }
 
         return sendError(
             res,
             req,
-            stage === "parsing" ? 422 : 500,
+            databaseUnavailable
+                ? 503
+                : stage === "parsing"
+                    ? 422
+                    : 500,
             failureCode,
-            "Unable to process the document."
+            databaseUnavailable
+                ? "Database temporarily unavailable."
+                : "Unable to process the document."
         );
     }
 };
@@ -287,6 +338,7 @@ const getDocuments = async (req, res) => {
         const pagination = getPagination(req);
 
         if (!pagination) {
+
             return sendError(
                 res,
                 req,
@@ -314,7 +366,9 @@ const getDocuments = async (req, res) => {
             .limit(pagination.limit)
             .lean();
 
-        const total = await Document.countDocuments(filter);
+        const total = await Document.countDocuments(
+            filter
+        );
 
         return res.status(200).json({
             success: true,
@@ -325,6 +379,17 @@ const getDocuments = async (req, res) => {
         });
 
     } catch (error) {
+
+        if (isDatabaseUnavailable(error)) {
+
+            return sendError(
+                res,
+                req,
+                503,
+                "DATABASE_UNAVAILABLE",
+                "Database temporarily unavailable."
+            );
+        }
 
         return sendError(
             res,
@@ -349,6 +414,7 @@ const getDocumentById = async (req, res) => {
         const document = await findOwnedDocument(req);
 
         if (!document) {
+
             return sendError(
                 res,
                 req,
@@ -371,6 +437,17 @@ const getDocumentById = async (req, res) => {
         });
 
     } catch (error) {
+
+        if (isDatabaseUnavailable(error)) {
+
+            return sendError(
+                res,
+                req,
+                503,
+                "DATABASE_UNAVAILABLE",
+                "Database temporarily unavailable."
+            );
+        }
 
         return sendError(
             res,
@@ -395,6 +472,7 @@ const getDocumentPages = async (req, res) => {
         const document = await findOwnedDocument(req);
 
         if (!document) {
+
             return sendError(
                 res,
                 req,
@@ -407,6 +485,7 @@ const getDocumentPages = async (req, res) => {
         const pagination = getPagination(req);
 
         if (!pagination) {
+
             return sendError(
                 res,
                 req,
@@ -420,6 +499,7 @@ const getDocumentPages = async (req, res) => {
             document.pageCount === 0 ||
             document.status === "failed"
         ) {
+
             return sendError(
                 res,
                 req,
@@ -454,6 +534,17 @@ const getDocumentPages = async (req, res) => {
 
     } catch (error) {
 
+        if (isDatabaseUnavailable(error)) {
+
+            return sendError(
+                res,
+                req,
+                503,
+                "DATABASE_UNAVAILABLE",
+                "Database temporarily unavailable."
+            );
+        }
+
         return sendError(
             res,
             req,
@@ -475,9 +566,11 @@ const deleteDocument = async (req, res) => {
     try {
 
         const documentId = req.params.id;
+        const ownerId = req.user.id;
 
         // Validate document ID
         if (!mongoose.isObjectIdOrHexString(documentId)) {
+
             return sendError(
                 res,
                 req,
@@ -487,11 +580,11 @@ const deleteDocument = async (req, res) => {
             );
         }
 
-        // Verify ownership and mark as deleted
+        // Verify ownership and mark document as deleted
         const document = await Document.findOneAndUpdate(
             {
                 _id: documentId,
-                ownerId: req.user.id
+                ownerId
             },
             {
                 $set: {
@@ -504,6 +597,7 @@ const deleteDocument = async (req, res) => {
         ).select("+storageKey");
 
         if (!document) {
+
             return sendError(
                 res,
                 req,
@@ -512,6 +606,12 @@ const deleteDocument = async (req, res) => {
                 "Document not found."
             );
         }
+
+        // Delete associated AI results
+        await deleteDocumentResults(
+            document._id,
+            ownerId
+        );
 
         // Delete associated chunks
         await Chunk.deleteMany({
@@ -523,7 +623,7 @@ const deleteDocument = async (req, res) => {
             documentId: document._id
         });
 
-        // Delete original PDF from storage
+        // Delete original PDF from private storage
         await deleteDocumentFile(
             document.storageKey
         );
@@ -531,7 +631,7 @@ const deleteDocument = async (req, res) => {
         // Delete document metadata
         await Document.deleteOne({
             _id: document._id,
-            ownerId: req.user.id
+            ownerId
         });
 
         return res.status(200).json({
@@ -542,10 +642,21 @@ const deleteDocument = async (req, res) => {
 
     } catch (error) {
 
-        console.error(
-            "Document deletion failed:",
-            req.requestId
-        );
+        console.error("Document deletion failed", {
+            requestId: req.requestId,
+            errorType: error.name
+        });
+
+        if (isDatabaseUnavailable(error)) {
+
+            return sendError(
+                res,
+                req,
+                503,
+                "DATABASE_UNAVAILABLE",
+                "Database temporarily unavailable."
+            );
+        }
 
         return sendError(
             res,

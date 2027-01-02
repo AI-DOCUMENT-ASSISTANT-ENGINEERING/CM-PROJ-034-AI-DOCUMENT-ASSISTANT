@@ -4,6 +4,10 @@ const {
     generateSummary
 } = require("../services/summaryService");
 
+const {
+    saveAIResult
+} = require("../services/resultService");
+
 const summarizeDocument = async (req, res) => {
 
     const requestId = req.requestId;
@@ -45,16 +49,27 @@ const summarizeDocument = async (req, res) => {
             });
         }
 
-        // Generate summary
+        // Generate AI summary
         const result = await generateSummary(
             documentId,
             ownerId,
             type
         );
 
+        // Save generated summary to MongoDB
+        const savedResult = await saveAIResult({
+            documentId,
+            ownerId,
+            resultType: "summary",
+            summaryType: type,
+            result
+        });
+
         return res.status(200).json({
             success: true,
-            ...result
+            ...result,
+            resultId: savedResult._id.toString(),
+            createdAt: savedResult.createdAt
         });
 
     } catch (error) {
@@ -137,6 +152,25 @@ const summarizeDocument = async (req, res) => {
             });
         }
 
+        // Handle database connectivity errors
+        if (
+            error.name === "MongoServerSelectionError" ||
+            error.name === "MongooseServerSelectionError" ||
+            error.name === "MongoNetworkError" ||
+            error.name === "MongoNetworkTimeoutError"
+        ) {
+            return res.status(503).json({
+                error: {
+                    code: "DATABASE_UNAVAILABLE",
+                    message:
+                        "Database temporarily unavailable.",
+                    request_id: requestId,
+                    retryable: true
+                }
+            });
+        }
+
+        // Handle AI rate limits
         if (error.status === 429) {
             return res.status(429).json({
                 error: {
@@ -148,6 +182,7 @@ const summarizeDocument = async (req, res) => {
             });
         }
 
+        // Handle AI provider errors
         if (
             error.status === 401 ||
             error.status === 403 ||
