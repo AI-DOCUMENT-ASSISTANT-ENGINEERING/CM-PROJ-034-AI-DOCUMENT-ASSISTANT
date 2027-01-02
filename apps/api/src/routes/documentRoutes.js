@@ -1,6 +1,9 @@
 const express = require("express");
 const multer = require("multer");
-const crypto = require("node:crypto");
+
+const {
+    authenticateUser
+} = require("../middleware/authMiddleware");
 
 const {
     uploadDocument,
@@ -9,26 +12,30 @@ const {
     getDocumentPages,
     deleteDocument
 } = require("../controllers/documentController");
+
 const {
     askQuestion
 } = require("../controllers/aiController");
+
 const {
     summarizeDocument
 } = require("../controllers/summaryController");
+
 const {
     extractFields
 } = require("../controllers/extractionController");
+
 const {
     searchDocumentText
 } = require("../controllers/searchController");
+
 const {
     getSections
 } = require("../controllers/sectionController");
 
-// Initialize Express router
 const router = express.Router();
 
-// Configure file uploads
+// Configure PDF uploads
 const upload = multer({
     storage: multer.memoryStorage(),
     limits: {
@@ -38,99 +45,43 @@ const upload = multer({
     }
 });
 
-// Temporary development authentication
-const developmentAuth = (req, res, next) => {
-
-    req.requestId = crypto.randomUUID();
-
-    const token = process.env.DEV_UPLOAD_TOKEN;
-
-    if (
-        process.env.APP_ENV !== "development" ||
-        !token ||
-        req.headers.authorization !== `Bearer ${token}`
-    ) {
-        return res.status(401).json({
-            error: {
-                code: "AUTH_REQUIRED",
-                message: "Authentication required.",
-                request_id: req.requestId,
-                retryable: false
-            }
-        });
-    }
-
-    req.user = {
-        id: "local-development-user"
-    };
-
-    next();
-};
+// Protect every document endpoint
+router.use(authenticateUser);
 
 // Upload document
 router.post(
     "/",
-    developmentAuth,
     upload.single("file"),
     uploadDocument
 );
 
-// Retrieve all documents
-router.get(
-    "/",
-    developmentAuth,
-    getDocuments
-);
+// Retrieve documents
+router.get("/", getDocuments);
 
-// Retrieve individual document
-router.get(
-    "/:id",
-    developmentAuth,
-    getDocumentById
-);
+// Retrieve document details
+router.get("/:id", getDocumentById);
 
 // Retrieve document pages
-router.get(
-    "/:id/pages",
-    developmentAuth,
-    getDocumentPages
-);
+router.get("/:id/pages", getDocumentPages);
+
 // Delete document
-router.delete(
-    "/:id",
-    developmentAuth,
-    deleteDocument
-);
-// AI document question answering
-router.post(
-    "/:id/questions",
-    developmentAuth,
-    askQuestion
-);
-// AI document summarization
-router.post(
-    "/:id/summaries",
-    developmentAuth,
-    summarizeDocument
-);
-// AI structured information extraction
-router.post(
-    "/:id/extractions",
-    developmentAuth,
-    extractFields
-);
-// Document keyword search
-router.get(
-    "/:id/search",
-    developmentAuth,
-    searchDocumentText
-);
-// Document section navigation
-router.get(
-    "/:id/sections",
-    developmentAuth,
-    getSections
-);
+router.delete("/:id", deleteDocument);
+
+// AI question answering
+router.post("/:id/questions", askQuestion);
+
+// AI summarization
+router.post("/:id/summaries", summarizeDocument);
+
+// Structured information extraction
+router.post("/:id/extractions", extractFields);
+
+// Document search
+router.get("/:id/search", searchDocumentText);
+
+// Section navigation
+router.get("/:id/sections", getSections);
+
 // Handle upload errors
 router.use((error, req, res, next) => {
 
@@ -144,9 +95,11 @@ router.use((error, req, res, next) => {
                 code: tooLarge
                     ? "FILE_TOO_LARGE"
                     : "INVALID_FILE",
+
                 message: tooLarge
                     ? "Maximum PDF size is 10 MB."
                     : "Invalid file upload.",
+
                 request_id: req.requestId,
                 retryable: false
             }
@@ -156,7 +109,7 @@ router.use((error, req, res, next) => {
     return res.status(500).json({
         error: {
             code: "INTERNAL_ERROR",
-            message: "Upload failed.",
+            message: "Document request failed.",
             request_id: req.requestId,
             retryable: true
         }

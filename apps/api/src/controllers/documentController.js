@@ -195,11 +195,8 @@ const uploadDocument = async (req, res) => {
             );
 
             totalChunks = indexingResult.totalChunks;
+document.status = indexingResult.status;
         }
-
-        // Keep status as processing until
-        // semantic embeddings are generated
-
         return res.status(201).json({
             success: true,
             message: "Document uploaded and text extracted.",

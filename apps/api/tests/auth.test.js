@@ -2,7 +2,8 @@ const { test, before, after } = require("node:test");
 const assert = require("node:assert/strict");
 
 process.env.APP_ENV = "development";
-process.env.DEV_UPLOAD_TOKEN = "automated-test-token";
+process.env.JWT_SECRET =
+    require("node:crypto").randomBytes(64).toString("hex");
 
 const app = require("../src/app");
 
