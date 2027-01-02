@@ -1,0 +1,117 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  repository-integrity:
+    name: Repository integrity
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check patch whitespace
+        if: ${{ github.event_name == 'pull_request' }}
+        run: git diff --check "origin/${{ github.base_ref }}...HEAD"
+
+      - name: Block committed secrets and local key files
+        shell: bash
+        run: |
+          python - <<'PY'
+          import subprocess
+          import sys
+
+          paths = subprocess.check_output(["git", "ls-files", "-z"]).decode().split("\0")
+          allowed_env = {".env.example", ".env.sample", ".env.template"}
+          forbidden = []
+          for path in filter(None, paths):
+              name = path.rsplit("/", 1)[-1]
+              if (name.startswith(".env") and name not in allowed_env) or name.endswith((".pem", ".key")):
+                  forbidden.append(path)
+          if forbidden:
+              print("Potential secret or local key files must not be committed:")
+              print("\n".join(f"  - {path}" for path in forbidden))
+              sys.exit(1)
+          print("No prohibited environment or private-key files found.")
+          PY
+
+  application-checks:
+    name: Application checks (${{ matrix.app }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app: Web
+            path: apps/web
+          - app: API
+            path: apps/api
+    defaults:
+      run:
+        working-directory: ${{ matrix.path }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Detect application manifest and lockfile
+        id: detect
+        shell: bash
+        run: |
+          if [ -f package.json ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "No package.json in $PWD; application checks will be enabled when this app is submitted."
+          fi
+          if [ -f package-lock.json ]; then
+            echo "lockfile=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "lockfile=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up Node.js
+        if: steps.detect.outputs.present == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        if: steps.detect.outputs.present == 'true'
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            echo "::warning::No package-lock.json found in $PWD; installing without a lockfile."
+            npm install --no-package-lock
+          fi
+
+      - name: Run lint, type, test and build scripts when defined
+        if: steps.detect.outputs.present == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          for script in lint typecheck test build; do
+            if node -e "const p=require('./package.json'); process.exit(p.scripts && p.scripts['$script'] ? 0 : 1)"; then
+              echo "Running: npm run $script"
+              npm run "$script"
+            else
+              echo "No '$script' script is defined yet; skipping."
+            fi
+          done
+
+      - name: Audit dependencies
+        if: steps.detect.outputs.lockfile == 'true'
+        run: npm audit --audit-level=high
